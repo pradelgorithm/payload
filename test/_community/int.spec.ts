@@ -1,60 +1,34 @@
 import { expect } from 'vitest'
 
 import { test } from '../__helpers/int/vitest.js'
-import { devUser } from '../credentials.js'
 import { postsSlug } from './collections/Posts/index.js'
 
-let token: string
-
-const { email, password } = devUser
-
-test.suite('_Community Tests', { config: './config.ts' }, () => {
-  // --__--__--__--__--__--__--__--__--__
-  // Boilerplate test setup/teardown
-  // --__--__--__--__--__--__--__--__--__
-  test.beforeEach(async ({ restClient }) => {
-    const data = await restClient
-      .POST('/users/login', {
-        body: JSON.stringify({
-          email,
-          password,
-        }),
-      })
-      .then((res) => res.json())
-
-    token = data.token
+test.suite('slug unique per tenant', { config: './config.ts' }, () => {
+  test.beforeEach(async ({ payload }) => {
+    await payload.create({
+      collection: postsSlug,
+      data: { tenant: 'a', title: 'Local SEO' },
+      overrideAccess: true,
+    })
   })
 
-  // --__--__--__--__--__--__--__--__--__
-  // You can run tests against the local API or the REST API
-  // use the tests below as a guide
-  // --__--__--__--__--__--__--__--__--__
-
-  test('local API example', async ({ payload }) => {
-    const newPost = await payload.create({
+  test('generates the same slug for another tenant', async ({ payload }) => {
+    const post = await payload.create({
       collection: postsSlug,
-      data: {
-        title: 'LOCAL API EXAMPLE',
-      },
-      context: {},
+      data: { tenant: 'b', title: 'Local SEO' },
       overrideAccess: true,
     })
 
-    expect(newPost.title).toEqual('LOCAL API EXAMPLE')
+    expect(post.slug).toBe('local-seo')
   })
 
-  test('rest API example', async ({ restClient }) => {
-    const data = await restClient
-      .POST(`/${postsSlug}`, {
-        body: JSON.stringify({
-          title: 'REST API EXAMPLE',
-        }),
-        headers: {
-          Authorization: `JWT ${token}`,
-        },
-      })
-      .then((res) => res.json())
+  test('accepts the same explicit slug for another tenant', async ({ payload }) => {
+    const post = await payload.create({
+      collection: postsSlug,
+      data: { slug: 'local-seo', tenant: 'b', title: 'Other title' },
+      overrideAccess: true,
+    })
 
-    expect(data.doc.title).toEqual('REST API EXAMPLE')
+    expect(post.slug).toBe('local-seo')
   })
 })
